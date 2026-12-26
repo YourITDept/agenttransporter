@@ -1,0 +1,6 @@
+# The agents' programs, downloaded from their makers at the first start and checked against these checksums.
+# name version processor sha512 address folders-for-the-PATH
+claude 2.1.340 x86_64 7739ce6afb0243bc6d373b7059e13f7f5263f1177a85f7700167789fa9d7367ad64a760ff2723c8f298d490c3e2d26b5b6302d2a5703f10b54f784e40205a102 https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.340.tgz .
+codex 0.175.0 x86_64 2a5d10e8a6fed7f6cd267f69ecdd3c7b86e75b44b7bc7415cf326454e3206a69bc08d2ecec4aa349bdac36edfd2d9991dce89bc8b5894da923db5b6b963f7db2 https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz vendor/x86_64-unknown-linux-musl/bin vendor/x86_64-unknown-linux-musl/codex-path
+claude 2.1.340 aarch64 214d6da2138e8208e3b09b131ba752f8bea011731ef914921749af75054a7ca3b2cd31b729b620a5e6a097873a28e87fb7e4ad0eecb2791341db78468f4c3f8d https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.340.tgz .
+codex 0.175.0 aarch64 47dd96d3a52604c5fc35a2e74c5932b713bd8d2bd961d35d4d2a91d4f187c27b976bc65be2c96ea43b4eb30e911d6bfdacc8c7bbc3d4213a844e2edf4f672801 https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-arm64.tgz vendor/aarch64-unknown-linux-musl/bin vendor/aarch64-unknown-linux-musl/codex-path

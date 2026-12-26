@@ -1,0 +1,95 @@
+# When a person publishes a release: brings the Homebrew formula to it, tries brew install, and puts the Docker image on
+# Docker Hub. The image needs the secret DOCKERHUB_TOKEN, an access token of the account in IMAGE that may write.
+name: publish
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: youritdepartment/agenttransporter
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  formula:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Version and checksums
+        run: |
+          curl -fsSL -o /tmp/sums "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SHA256SUMS"
+          file=Formula/agenttransporter.rb
+          sed -i "s/^  version \".*\"/  version \"${TAG#v}\"/" "$file"
+          for arch in amd64 arm64; do
+            sum=$(awk -v f="agenttransporter-linux-$arch.tar.gz" '$2 == f { print $1 }' /tmp/sums)
+            [[ $sum =~ ^[0-9a-f]{64}$ ]]
+            sed -i "s/sha256 \"[0-9a-f]*\" # $arch\$/sha256 \"$sum\" # $arch/" "$file"
+            grep -q "$sum" "$file"
+          done
+          git diff
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || { git commit -qam "Homebrew: $TAG"; git push; }
+
+  brew:
+    needs: formula
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Homebrew in the user's own folder
+        run: |
+          git clone --depth 1 https://github.com/Homebrew/brew ~/homebrew
+          eval "$(~/homebrew/bin/brew shellenv)"
+          brew tap YourITDept/agenttransporter https://github.com/YourITDept/agenttransporter
+          brew install YourITDept/agenttransporter/agenttransporter
+          brew test YourITDept/agenttransporter/agenttransporter
+          test "$(agenttransporter --version)" = "agenttransporter $TAG"
+
+  image:
+    needs: formula
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Build and try
+        run: |
+          docker build --build-arg VERSION="$TAG" -t "$IMAGE:$TAG-$ARCH" docker
+          test "$(docker run --rm "$IMAGE:$TAG-$ARCH" --version)" = "agenttransporter $TAG"
+      - name: Push
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login -u "${IMAGE%%/*}" --password-stdin
+          docker push "$IMAGE:$TAG-$ARCH"
+
+  # One name for both kinds of computer. Docker picks the right one.
+  join:
+    needs: image
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Join and push
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login -u "${IMAGE%%/*}" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$TAG" -t "$IMAGE:latest" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"

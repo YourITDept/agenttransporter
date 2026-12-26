@@ -1,0 +1,5 @@
+// Added to zellij.kdl when the agent is started with --web (shell.rs).
+web_sharing "on"
+// The port is only published on 127.0.0.1 of the machine that runs Docker (docker-compose.yml), so nothing
+// travels over a network. For access from elsewhere, put a private network or proxy with TLS in front.
+dangerously_allow_web_serving_without_a_certificate true

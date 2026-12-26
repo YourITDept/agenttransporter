@@ -1,0 +1,71 @@
+#=====================================================================================\
+# Project: AgentTransporter
+#    Repo: agenttransporter
+#    File: docker/Environment-example.txt
+# Version: 1.0.0
+# Changed: 2026-12-25 05:45:00 PM PST
+#+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
+# Notes:
+#   The settings of one agent, for docker-compose.yml. You need this file only for another name than my-agent, or
+#   for more than one agent on a computer:
+#     1. Copy it, for example to Environment-garden.txt.
+#     2. Change section 1. The rest can stay as it is.
+#     3. docker compose --env-file Environment-garden.txt up -d
+#   Nothing secret has to be in it. The first time you connect, the agent asks for the storage and its keys, tries
+#   them, and keeps them on its settings volume, where only root can read them.
+#-------------------------------------------------------------------------------------/
+
+#-------------- 1. This agent ----------------------------
+# The machine: any short name, such as laptop or server1. The list of agents shows it. A number of its own for each agent there.
+AGENT_VPS="laptop"
+AGENT_ID="001"
+# The container's name, and the agent's name in the storage: use the same name to bring the same agent to another machine.
+# The first start asks if there is no agent with this name, or more than one.
+AGENT_NAME="my-agent"
+# The agent's name or ID in the storage, if it is not AGENT_NAME. It may have spaces.
+#TRANSPORTER_AGENT="Garden helper"
+
+# The image, for Intel, AMD and ARM computers. Instead of latest, a release such as v011 keeps it as it is.
+DOCKER_IMAGE="youritdepartment/agenttransporter:latest"
+# missing: get it once. always: look for a newer one at each start. never: you built it yourself.
+DOCKER_PULL_POLICY="missing"
+
+#-------------- 2. The S3 storage ------------------------
+# Leave these as comments to be asked at the first start. Or fill them in, for a machine without a person.
+# Leave the address out for AWS.
+#S3_ENDPOINT="https://s3.example.com"
+#S3_REGION="us-east-1"
+#S3_ACCESS_KEY_ID=""
+#S3_SECRET_ACCESS_KEY=""
+# One bucket for all your agents, or a folder in it, as BUCKET/FOLDER.
+#S3_BUCKET="my-bucket"
+
+#-------------- 3. The agent's login ---------------------
+# Leave these as comments to sign in with an account at the first start.
+#CLAUDE_CODE_OAUTH_TOKEN=""
+#ANTHROPIC_API_KEY=""
+#CODEX_API_KEY=""
+
+#-------------- 4. How it runs ---------------------------
+# More for the start, such as --agent codex for a new Codex agent, or --remote-control.
+# --new makes the agent if there is none with this name, for a machine without a person.
+AGENT_ARGS=""
+# A port, such as 8082, to use the agent in a browser on this machine too. Empty: off.
+AGENT_WEB_PORT=""
+TZ="UTC"
+AGENT_ROOT_RO="true"
+AGENT_TMP_SIZE="1g"
+AGENT_LIMIT_MEM="4g"
+AGENT_LIMIT_CPUS="2"
+AGENT_LIMIT_PIDS="1024"
+
+#-------------- 5. Names in Docker -----------------------
+AGENT_STACK="${AGENT_VPS}-${AGENT_ID}-${AGENT_NAME}"
+DOCKER_NETWORK="${AGENT_STACK}-network"
+# The agent's folder. A copy of what is in the storage, so that a restart here has nothing to fetch.
+DOCKER_V_SPACE="${AGENT_STACK}-space"
+# These can be shared by all agents on a machine: leave AGENT_ID and AGENT_NAME out of the name.
+DOCKER_V_HOMEBREW="${AGENT_VPS}-homebrew"
+DOCKER_V_SETTINGS="${AGENT_VPS}-settings"
+DOCKER_V_LOGINS="${AGENT_VPS}-logins"
+DOCKER_V_PROGRAMS="${AGENT_VPS}-programs"

@@ -1,0 +1,78 @@
+# When a tag such as v011 is pushed: compiles our program on an Intel/AMD and an ARM computer, tries it, and puts the
+# files in a DRAFT release. A person looks at the draft on GitHub and publishes it there. That starts publish.yml.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  # By hand: does everything but the release, to try it.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      FILE: agenttransporter-linux-${{ matrix.arch }}.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag must be the version in the code
+        if: github.ref_type == 'tag'
+        run: grep -qxF "$GITHUB_REF_NAME" VERSION
+      - name: Compile and pack
+        run: |
+          docker build -f build/Dockerfile --output out .
+          mkdir dist
+          tar czf "dist/$FILE" -C out --owner=0 --group=0 bin share
+          cp install.sh dist/
+      - name: Try the installer
+        run: |
+          (cd dist && sha256sum "$FILE" >SHA256SUMS)
+          ./install.sh --from "file://$PWD/dist" --to "$PWD/try"
+          test "$(try/bin/agenttransporter --version)" = "agenttransporter $(cat VERSION)"
+          rm dist/SHA256SUMS
+      - name: Try it on older and other systems
+        run: |
+          for image in ubuntu:22.04 debian:12 fedora:42 rockylinux:9; do
+            docker run --rm -v "$PWD/out:/at:ro" "$image" /at/bin/agenttransporter --version
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums and draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp docker/docker-compose.yml docker/Environment-example.txt dist/
+          cd dist
+          sha256sum -- * | tee SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "AgentTransporter $GITHUB_REF_NAME" \
+            --notes-file "../changes/$GITHUB_REF_NAME.md" ./*

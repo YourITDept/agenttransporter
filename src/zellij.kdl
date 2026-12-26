@@ -1,0 +1,20 @@
+// Zellij's settings in the container (shell.rs).
+// Ctrl+g, Zellij's own key, opens its menu. In the menu, one key is enough: p for panes, t for
+// tabs, d to disconnect. All other keys go to the agent.
+default_mode "locked"
+keybinds preset="unlock-first" {
+    normal { bind "d" { Detach; }; }
+}
+// The runner brings an agent back, so Zellij must not write the screens to disk.
+session_serialization false
+show_startup_tips false
+show_setup_screen false
+show_release_notes false
+web_server false
+on_force_close "detach"
+// Leaving Zellij never ends the agent. docker stop does.
+on_quit "detach"
+// No window over the agent when it needs an answer: it would take the keys that are the answer.
+attention {
+    startup_card "never"
+}

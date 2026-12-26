@@ -1,0 +1,58 @@
+#=====================================================================================\
+# Project: AgentTransporter
+#    Repo: agenttransporter
+#    File: Cargo.toml
+# Version: 1.3.0
+# Changed: 2026-12-25 05:00:00 PM PST
+#+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
+# Notes:
+#   The Rust runner. Cargo.lock is committed, and the image builds with --locked.
+#   Crates were at least two weeks old when chosen.
+#-------------------------------------------------------------------------------------/
+
+[package]
+name = "agenttransporter"
+version = "0.1.0"
+edition = "2024"
+description = "Runs an agent in a folder that is saved to S3 and can be restarted anywhere"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.23"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+# The version that Zellij uses too.
+crossterm = { version = "0.29", default-features = false, features = ["events"] }
+clap = { version = "4", features = ["derive", "env"] }
+dav-server = { version = "0.12", default-features = false }
+flate2 = "1"
+futures = "0.3"
+hex = "0.4"
+http = "1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+libc = "0.2"
+object_store = { version = "0.14", features = ["aws"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# For Codex's own databases, and to read agents saved by Litestream.
+# This old, because Zellij needs it and one program can hold only one SQLite.
+rusqlite = { version = "0.30", features = ["backup", "bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
+tokio = { version = "1", features = ["full"] }
+# Not at 1.0 yet, so exactly this version.
+turso = { version = "=0.8.4", default-features = false }
+unicode-width = "0.2"
+uuid = { version = "1", features = ["v4"] }
+walkdir = "3"
+# The shell that agents run in (src/shell.rs), without its web server and desktop window. The
+# four crates must have the same version.
+zellij = { version = "=0.46.1", default-features = false, features = ["vendored_curl", "web_server_capability"] }
+zellij-client = { version = "=0.46.1", default-features = false }
+zellij-server = { version = "=0.46.1", default-features = false }
+zellij-utils = { version = "=0.46.1", default-features = false }
+
+[profile.release]
+strip = true

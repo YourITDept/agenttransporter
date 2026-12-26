@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!zellij-client.patch
+!VERSION
+!LICENSE
+!src
+!share
+!licenses

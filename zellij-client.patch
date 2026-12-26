@@ -1,0 +1,122 @@
+AgentTransporter's change to Zellij's web page (zellij-client 0.46.1), applied by the Dockerfile.
+The page brings Zellij's own font, Iosevka Term, so that a browser shows it on every computer
+and phone, with nothing to install there. Zellij finds only installed fonts.
+  - style.css: the fonts. The Dockerfile copies the files from zellij-terminal, a part of Zellij.
+  - app.js: waits for the font, because the terminal is measured only once.
+  - index.html, integrity.json: the new checksums of those two files.
+  - utils.rs: the type of a font file.
+Without this patch all works, with a font of the computer. For another Zellij version make it again:
+change a copy of zellij-client, take the checksums with
+  openssl dgst -sha384 -binary FILE | base64
+and compare with diff -ru.
+
+--- a/assets/app.js
++++ b/assets/app.js
+@@ -3575,6 +3575,15 @@
+     window.visualViewport.addEventListener("resize", onResize);
+ }
+ 
++// AgentTransporter: xterm.js measures the font once, so it must be here before the terminal is made.
++// A font that does not come in 5 seconds is left out.
++async function loadFonts(config) {
++    const family = (config && config.font) || "monospace";
++    const styles = ["", "bold ", "italic ", "italic bold "];
++    const all = Promise.all(styles.map((style) => document.fonts.load(`${style}12px ${family}`)));
++    await Promise.race([all, new Promise((done) => setTimeout(done, 5000))]).catch(() => {});
++}
++
+ document.addEventListener("DOMContentLoaded", async (event) => {
+     initConnectionHandlers();
+ 
+@@ -3595,7 +3604,10 @@
+         history.replaceState(null, "", boot.session_name);
+     }
+ 
++    await loadFonts(boot.config);
+     const { term, fitAddon } = initTerminal(boot.config);
++    // Symbols come after they are first drawn, so draw them again.
++    document.fonts.addEventListener("loadingdone", () => term.clearTextureAtlas());
+     settleFontSize(term, fitAddon, boot.config);
+ 
+     let websockets = null;
+--- a/assets/index.html
++++ b/assets/index.html
+@@ -8,7 +8,7 @@
+         <link rel="icon" href="assets/favicon.ico" />
+         <link rel="manifest" href="assets/manifest.webmanifest" />
+         <link rel="apple-touch-icon" href="assets/icon-192.png" />
+-        <link rel="stylesheet" href="assets/style.css" integrity="sha384-qvSJURWrtlva+87171/c2KHjzg2kzTYgjlEkCLTCdadhZtJA5MyGgt7VgOj9dE0D" />
++        <link rel="stylesheet" href="assets/style.css" integrity="sha384-3D8oYjCK80kIGlnsPcjCXB0PS2fLR2Hatij95IkHTz231F9bnCRSMzqIokAnDpcC" />
+         <link rel="stylesheet" href="assets/xterm.css" integrity="sha384-Mz9RDc16Iua5vrzALPqUZn39WVfelFzZvwpqCNkMKji5gpYeP3kNCMPGypMFf0AD" />
+         <script src="assets/xterm.js" integrity="sha384-9qDi2ngVq54Xf5EPnRuadR1QvddqkiXlIm8UFlQQc58yvC6XKRDPraE8W8PEkjQu"></script>
+         <script src="assets/addon-fit.js" integrity="sha384-zZmjmUWgxteKU0acxOtNmpWCMwSnn1/pSIhFBXVx6ARJ4pD/eD3E0dDCccITHWWD"></script>
+@@ -19,6 +19,6 @@
+     <body>
+         <div id="terminal" tabindex="0"></div>
+         <script src="assets/modals.js" integrity="sha384-iDRet9veierC1HWbStHC4LLKCSzjeIZTrPRePuKxiUxr7UvdmJ5epb+PYqgHYqte"></script>
+-        <script type="module" src="assets/app.js" integrity="sha384-fZOYQGxjxKL1vwHXAHIMbopAoEnftVWWfZnOwltT3vzDmDMyo9LXoCRG/C+pPdMt"></script>
++        <script type="module" src="assets/app.js" integrity="sha384-5wuOcY285FnJfHVHga41MXljSW5ItIpMVT+9CYLSsFdYVDUcGNqAHKTMaNRY3vnR"></script>
+     </body>
+ </html>
+--- a/assets/integrity.json
++++ b/assets/integrity.json
+@@ -3,9 +3,9 @@
+   "addon-fit.js": "sha384-zZmjmUWgxteKU0acxOtNmpWCMwSnn1/pSIhFBXVx6ARJ4pD/eD3E0dDCccITHWWD",
+   "addon-web-links.js": "sha384-Zb/L38m4THfRbsxxv8gWAi8cQ6xcWQnv0BgR0qwbTDwtBDaPi6pkyfgfBIH6C8ZG",
+   "addon-webgl.js": "sha384-AkzdQDeATxpW8V7I2EPcwg17qAoLQMjEFHb//1QaAAIyIlbDAHGKno5+huH7RKxq",
+-  "app.js": "sha384-fZOYQGxjxKL1vwHXAHIMbopAoEnftVWWfZnOwltT3vzDmDMyo9LXoCRG/C+pPdMt",
++  "app.js": "sha384-5wuOcY285FnJfHVHga41MXljSW5ItIpMVT+9CYLSsFdYVDUcGNqAHKTMaNRY3vnR",
+   "modals.js": "sha384-iDRet9veierC1HWbStHC4LLKCSzjeIZTrPRePuKxiUxr7UvdmJ5epb+PYqgHYqte",
+-  "style.css": "sha384-qvSJURWrtlva+87171/c2KHjzg2kzTYgjlEkCLTCdadhZtJA5MyGgt7VgOj9dE0D",
++  "style.css": "sha384-3D8oYjCK80kIGlnsPcjCXB0PS2fLR2Hatij95IkHTz231F9bnCRSMzqIokAnDpcC",
+   "xterm.css": "sha384-Mz9RDc16Iua5vrzALPqUZn39WVfelFzZvwpqCNkMKji5gpYeP3kNCMPGypMFf0AD",
+   "xterm.js": "sha384-9qDi2ngVq54Xf5EPnRuadR1QvddqkiXlIm8UFlQQc58yvC6XKRDPraE8W8PEkjQu"
+ }
+--- a/assets/style.css
++++ b/assets/style.css
+@@ -1,3 +1,35 @@
++/* AgentTransporter: Zellij's own terminal fonts, so that every computer shows the same. */
++@font-face {
++    font-family: "Iosevka Term";
++    font-weight: normal;
++    font-style: normal;
++    src: url("fonts/IosevkaTerm-Regular.ttf") format("truetype");
++}
++@font-face {
++    font-family: "Iosevka Term";
++    font-weight: bold;
++    font-style: normal;
++    src: url("fonts/IosevkaTerm-Bold.ttf") format("truetype");
++}
++@font-face {
++    font-family: "Iosevka Term";
++    font-weight: normal;
++    font-style: italic;
++    src: url("fonts/IosevkaTerm-Italic.ttf") format("truetype");
++}
++@font-face {
++    font-family: "Iosevka Term";
++    font-weight: bold;
++    font-style: italic;
++    src: url("fonts/IosevkaTerm-BoldItalic.ttf") format("truetype");
++}
++/* The symbols of Nerd Fonts, only fetched when one is shown. */
++@font-face {
++    font-family: "Symbols Nerd Font Mono";
++    src: url("fonts/SymbolsNerdFontMono-Regular.ttf") format("truetype");
++    unicode-range: U+E000-F8FF, U+F0000-FFFFD;
++}
++
+ :root {
+     /* `100vh` is the fallback for browsers without `dvh` support. On
+        iOS Safari this is the *layout* viewport — it includes the
+--- a/src/web_client/utils.rs
++++ b/src/web_client/utils.rs
+@@ -14,6 +14,7 @@
+             "png" => "image/png",
+             "ico" => "image/x-icon",
+             "svg" => "image/svg+xml",
++            "ttf" => "font/ttf",
+             "webmanifest" => "application/manifest+json",
+             _ => "text/plain",
+         },

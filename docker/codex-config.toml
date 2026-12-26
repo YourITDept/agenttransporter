@@ -1,0 +1,16 @@
+# Codex's settings for the whole image. An agent's own config.toml goes before them.
+
+# The image is locked, so there is nothing to update from inside it.
+check_for_update_on_startup = false
+
+# Codex's own sandbox cannot start in this container, which allows no new namespaces. The
+# container is the sandbox: read-only root, an ordinary user, no storage keys. So Codex runs
+# commands in it without asking first.
+sandbox_mode = "danger-full-access"
+
+[analytics]
+enabled = false
+
+[features]
+# Codex must end when its container does, not leave a server of its own running.
+daemon_auto_start = false

@@ -1,0 +1,121 @@
+#=====================================================================================\
+# Project: AgentTransporter
+#    Repo: agenttransporter
+#    File: docker/docker-compose.yml
+# Version: 1.0.0
+# Changed: 2026-12-25 05:45:00 PM PST
+#+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
+# Notes:
+#   One agent in Docker, on Linux, a Mac, Windows or a server. As it is, the agent is named my-agent:
+#     docker compose up -d
+#     docker exec -it my-agent agenttransporter        connect. The first time, it asks for the storage and its keys
+#     docker exec -it -u service my-agent bash         sign in as service, to install tools with brew
+#     docker compose down                              stop, after a last save. The volumes stay
+#   For another name or more agents, copy Environment-example.txt, and add --env-file YOUR-COPY after "docker compose".
+#
+#   The root is read-only. What can be written is on the volumes below.
+#   All of them can be deleted without losing an agent: its files and history are in the storage.
+#-------------------------------------------------------------------------------------/
+
+name: ${AGENT_STACK:-agenttransporter-${AGENT_NAME:-my-agent}}
+
+# A name without a value is passed on only if it is set.
+x-storage: &storage
+  TZ: "${TZ:-UTC}"
+  # Leave these out, and the first start asks for them and keeps them on the settings volume.
+  S3_ENDPOINT:
+  S3_REGION:
+  S3_ACCESS_KEY_ID:
+  S3_SECRET_ACCESS_KEY:
+  S3_BUCKET:
+  # Only for a storage whose certificate this image does not know: its certificate, mounted below.
+  S3_CA_FILE: "${S3_CA_FILE:-}"
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+services:
+  # The agent, with our program around it.
+  agent01:
+    image: ${DOCKER_IMAGE:-youritdepartment/agenttransporter:latest}
+    pull_policy: ${DOCKER_PULL_POLICY:-missing}
+    container_name: ${AGENT_NAME:-my-agent}
+    hostname: ${AGENT_NAME:-my-agent}
+    restart: unless-stopped
+    init: true
+    read_only: ${AGENT_ROOT_RO:-true}
+    # --shell: in Zellij, in the background. AGENT_ARGS: for example --new --agent codex
+    command: start --shell ${AGENT_NAME:-my-agent} ${AGENT_ARGS:-}
+    environment:
+      <<: *storage
+      # The agent's name or ID in the storage, if it is not the container's name.
+      TRANSPORTER_AGENT: "${TRANSPORTER_AGENT:-}"
+      # Shown to people: which computer runs the agent.
+      TRANSPORTER_COMPUTER: "${AGENT_VPS:-}"
+      # The agent's own login, one of these. Without one, it asks a person to sign in.
+      CLAUDE_CODE_OAUTH_TOKEN:
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_AUTH_TOKEN:
+      ANTHROPIC_BASE_URL:
+      CODEX_API_KEY:
+      CODEX_ACCESS_TOKEN:
+      # Set: Zellij also in a browser, at this port of this machine.
+      TRANSPORTER_WEB_PORT: "${AGENT_WEB_PORT:-}"
+    ports:
+      # This machine only. Nothing answers there unless AGENT_WEB_PORT is set.
+      - "127.0.0.1:${AGENT_WEB_PORT:-}:8082"
+    networks:
+      - backend-network
+    volumes:
+      # The agent's folder: its files, memory, skills and conversation. Saved to the storage every few seconds.
+      - agent01-space:/space
+      # Homebrew and its tools. The user service installs them. The agent can use them, not change them.
+      - agent01-homebrew:/home/linuxbrew
+      # Only root can open these two: the storage's address and keys, and the agents' logins.
+      - agent01-settings:/var/lib/agenttransporter-settings
+      - agent01-logins:/var/lib/agenttransporter-logins
+      # Claude Code and Codex, downloaded at the first start. Only root can write there.
+      - agent01-programs:/var/lib/agenttransporter-programs
+      # Scratch space without a name, gone with the container: caches, and our program's database.
+      - /home/octobot
+      - /var/lib/agenttransporter
+    tmpfs:
+      - /tmp:exec,size=${AGENT_TMP_SIZE:-1g},mode=1777
+      - /run:size=16m,mode=0755
+    # What the program needs as root: hand files to octobot, read them back, start and stop programs as octobot.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    # Time for the last save.
+    stop_grace_period: 2m
+    mem_limit: ${AGENT_LIMIT_MEM:-4g}
+    cpus: ${AGENT_LIMIT_CPUS:-2}
+    pids_limit: ${AGENT_LIMIT_PIDS:-1024}
+    logging: *logging
+
+volumes:
+  agent01-space:
+    name: ${DOCKER_V_SPACE:-${AGENT_STACK:-agenttransporter}-${AGENT_NAME:-my-agent}-space}
+  agent01-homebrew:
+    name: ${DOCKER_V_HOMEBREW:-${AGENT_STACK:-agenttransporter}-homebrew}
+  agent01-settings:
+    name: ${DOCKER_V_SETTINGS:-${AGENT_STACK:-agenttransporter}-settings}
+  agent01-logins:
+    name: ${DOCKER_V_LOGINS:-${AGENT_STACK:-agenttransporter}-logins}
+  agent01-programs:
+    name: ${DOCKER_V_PROGRAMS:-${AGENT_STACK:-agenttransporter}-programs}
+
+networks:
+  backend-network:
+    name: ${DOCKER_NETWORK:-${AGENT_STACK:-agenttransporter-${AGENT_NAME:-my-agent}}-network}

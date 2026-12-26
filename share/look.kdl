@@ -1,0 +1,41 @@
+//====================================================================================\
+// Project: AgentTransporter
+//    Repo: agenttransporter
+//    File: look.kdl
+// Version: 1.1.0
+// Changed: 2026-12-25 08:55:00 AM PST
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
+// Notes:
+//   How the agents look, in the terminal and in the browser. To change it, copy it to
+//     ~/.agenttransporter/look.kdl
+//   which every start reads. For an agent that runs:
+//     agenttransporter in NAME look <~/.agenttransporter/look.kdl
+//   or in Docker: docker exec -i NAME agenttransporter look <look.kdl
+//   A line that starts with // is off.
+//   These are Zellij's own settings: https://zellij.dev/documentation/options
+//------------------------------------------------------------------------------------/
+
+// The border: "full" is a frame around each pane, "titles" is Zellij's own look, "none" is nothing.
+pane_frame_style "full"
+ui {
+    pane_frames {
+        rounded_corners true
+        // The line of the border. This one is only read when the agent starts.
+        // border_style "double"      // or "single", "heavy", "dashed", "heavy_dashed"
+    }
+}
+
+web_client {
+    // The font in the browser. Iosevka Term, the font of Zellij's own window, comes with the page,
+    // and so do the symbols. Another one must be installed on the computer that shows the page; the
+    // next in the list is used when it is not. Use one with letters of equal width.
+    font "'Iosevka Term', 'Symbols Nerd Font Mono', Menlo, Consolas, monospace"
+    // Without a size it is 12, as in Zellij's own window, and on a phone what fits the screen.
+    // font_size 14
+    // cursor_blink true
+    // The colors in the browser, as red, green and blue from 0 to 255.
+    // theme {
+    //     background 30 30 46
+    //     foreground 205 214 244
+    // }
+}

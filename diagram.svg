@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 410" role="img" aria-label="Two computers, each with a running agent that uses only its own folder in one S3 bucket. The bucket also has the list of agents.">
+  <style>
+    text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328 }
+    .t { font-weight: 600; font-size: 15px }
+    .l { text-anchor: start; fill: #57606a }
+    path { stroke: #57606a; stroke-width: 1.5; fill: none }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L8 5L1 9"/></marker></defs>
+  <rect width="680" height="410" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <g fill="#ddf4ff" stroke="#54aeff"><rect x="50" y="24" width="270" height="66" rx="8"/><rect x="50" y="200" width="270" height="112" rx="8"/></g>
+  <g fill="#dafbe1" stroke="#4ac26b"><rect x="360" y="24" width="270" height="66" rx="8"/><rect x="360" y="200" width="270" height="112" rx="8"/></g>
+  <rect x="26" y="152" width="628" height="236" rx="12" fill="none" stroke="#8c959f" stroke-dasharray="6 4"/>
+  <text class="t" x="185" y="52">Computer 1: agent A runs</text><text x="185" y="74">for example a laptop, in Docker</text>
+  <text class="t" x="495" y="52">Computer 2: agent B runs</text><text x="495" y="74">for example a server, without Docker</text>
+  <path d="M185 94V196" marker-start="url(#a)" marker-end="url(#a)"/><path d="M495 94V196" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="l" x="196" y="128">only its own folder</text><text class="l" x="506" y="128">only its own folder</text>
+  <text class="t" x="340" y="180">Your S3 bucket</text>
+  <text class="t" x="185" y="226">Folder of agent A</text><text x="185" y="250">files, in every version</text><text x="185" y="272">history and memory</text><text x="185" y="294">a lock: only one copy runs</text>
+  <text class="t" x="495" y="226">Folder of agent B</text><text x="495" y="250">files, in every version</text><text x="495" y="272">history and memory</text><text x="495" y="294">a lock: only one copy runs</text>
+  <rect x="50" y="326" width="580" height="46" rx="8" fill="#fff8c5" stroke="#d4a72c"/>
+  <text class="t" x="340" y="345">List of agents</text><text x="340" y="363">name, ID and where each one runs, so that any computer finds them</text>
+</svg>

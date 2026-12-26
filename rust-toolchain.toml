@@ -1,0 +1,15 @@
+#=====================================================================================\
+# Project: AgentTransporter
+#    Repo: agenttransporter
+#    File: rust-toolchain.toml
+# Version: 1.0.0
+# Changed: 2026-12-24 08:05:00 AM PST
+#+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
+# Notes:
+#   The Rust version, the same as the rust: build stage in Dockerfile.
+#-------------------------------------------------------------------------------------/
+
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

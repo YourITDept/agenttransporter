@@ -1,0 +1,33 @@
+name: Problem
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read this. Please leave out keys, tokens, and what your agent works on.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the command that you ran, and what it said.
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How do you run it?
+      options: [Directly on Linux, In Docker]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: What "agenttransporter --version" says, and your system, such as Ubuntu 24.04 on an Intel computer.
+    validations:
+      required: true
+  - type: input
+    id: storage
+    attributes:
+      label: Storage
+      description: Such as AWS S3, RustFS or MinIO. Without its address.

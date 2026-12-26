@@ -1,0 +1,6 @@
+target/
+out/
+Environment-*.txt
+!Environment-example.txt
+.env
+.DS_Store
