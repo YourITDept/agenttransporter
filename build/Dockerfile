@@ -37,9 +37,10 @@ RUN TRANSPORTER_VERSION=$(cat VERSION) LIBZ_SYS_STATIC=1 cargo build --release -
 FROM build AS pack
 ARG TARGETARCH
 # The file explorer in the Files tab. https://github.com/sxyazi/yazi/releases has the checksums.
+# Its musl files need no libraries. The gnu ones need glibc 2.39, newer than Ubuntu 22.04 and Debian 12 have.
 ARG YAZI_VERSION=26.5.6
-ARG YAZI_SHA256_AMD64=1c9096f0a83b8102c194385f644cdeff93cc8269426163c9d033041ebd537bd2
-ARG YAZI_SHA256_ARM64=c38b07961e7fc4c76503fd0f4a1b4bd0b379a99835b818cd899b0315c728e1e1
+ARG YAZI_SHA256_AMD64=1031a02560d053301537195a6661d227c15cb4ce5c30481050b31e2b88681bff
+ARG YAZI_SHA256_ARM64=dff4a6774069bdde616c3cd145275b462a5887229cd9bf6341e78063da37e84f
 COPY share /out/share/agenttransporter
 COPY licenses LICENSE /out/share/agenttransporter/licenses/
 RUN set -eu; \
@@ -48,7 +49,7 @@ RUN set -eu; \
       arm64) cpu=aarch64; sum=${YAZI_SHA256_ARM64} ;; \
       *) echo "not for ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL --retry 5 --retry-all-errors -o /tmp/y.zip "https://github.com/sxyazi/yazi/releases/download/v${YAZI_VERSION}/yazi-$cpu-unknown-linux-gnu.zip"; \
+    curl -fsSL --retry 5 --retry-all-errors -o /tmp/y.zip "https://github.com/sxyazi/yazi/releases/download/v${YAZI_VERSION}/yazi-$cpu-unknown-linux-musl.zip"; \
     echo "$sum  /tmp/y.zip" | sha256sum -c -; \
     python3 -m zipfile -e /tmp/y.zip /tmp/yazi; \
     cd /out; share=share/agenttransporter; \

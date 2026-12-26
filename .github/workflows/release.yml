@@ -46,6 +46,7 @@ jobs:
         run: |
           for image in ubuntu:22.04 debian:12 fedora:42 rockylinux:9; do
             docker run --rm -v "$PWD/out:/at:ro" "$image" /at/bin/agenttransporter --version
+            docker run --rm -v "$PWD/out:/at:ro" "$image" /at/share/agenttransporter/bin/yazi --version
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
