@@ -2,8 +2,8 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/main.rs
-// Version: 1.12.0
-// Changed: 2026-12-25 06:30:00 PM PST
+// Version: 1.13.0
+// Changed: 2026-12-28 09:20:46 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
 //   The command line, and the loop that runs an agent and saves its folder.
@@ -32,6 +32,7 @@ mod setup;
 mod shell;
 mod space_db;
 mod store;
+mod tools;
 mod webdav;
 
 use std::{
@@ -60,6 +61,7 @@ use logins::Logins;
 use past::Past;
 use space_db::{SaveInfo, SpaceDb};
 use store::{S3Config, Store};
+use tools::Tools;
 
 /// The release, such as v011, when the build says so.
 pub const VERSION: &str = match option_env!("TRANSPORTER_VERSION") {
@@ -115,6 +117,16 @@ enum Cmd {
         /// The container's name
         #[arg(long)]
         container: String,
+        /// What a new one runs, when that is settled
+        #[arg(long = "agent")]
+        kind: Option<Agent>,
+    },
+    /// List the agents, ask for one of them or a new one, and write its name to a file
+    #[command(hide = true)]
+    Pick {
+        to: PathBuf,
+        #[arg(long, env = "TRANSPORTER_LEASE_SECONDS", hide = true, default_value_t = 30)]
+        lease_seconds: u64,
     },
     /// Start the agent of a space, resuming its last conversation if there is one
     Start {
@@ -272,6 +284,12 @@ async fn real_main() -> Result<i32> {
         files::copy_command(from.as_ref(), folder.as_ref())?;
         return Ok(0);
     }
+    if let [command, rest @ ..] = &args[..]
+        && command == tools::COMMAND
+    {
+        tools::command(rest)?;
+        return Ok(0);
+    }
     let mut cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
@@ -317,9 +335,13 @@ async fn real_main() -> Result<i32> {
             println!("{}", card.line());
         }
         Cmd::Move { agent } => cards::move_out(&store, &agent).await?,
-        Cmd::Choose { agent, container } => {
+        Cmd::Choose { agent, container, kind } => {
             store.init().await?;
-            choice::ask(&store, &agent, &container).await?;
+            choice::ask(&store, &agent, &container, kind).await?;
+        }
+        Cmd::Pick { to, lease_seconds } => {
+            let name = choice::pick(&store, Duration::from_secs(lease_seconds)).await?;
+            std::fs::write(&to, name.unwrap_or_default()).with_context(|| format!("write {}", to.display()))?;
         }
         Cmd::Start {
             run,
@@ -488,6 +510,7 @@ fn clear_last_start() {
 async fn run_space(store: Arc<Store>, args: RunArgs, program: Program) -> Result<i32> {
     let mut args = args;
     let wait = matches!(program, Program::Agent { shell: true, .. });
+    let kind = if let Program::Agent { wanted, .. } = &program { *wanted } else { None };
     if !wait {
         clear_last_start();
     }
@@ -504,7 +527,7 @@ async fn run_space(store: Arc<Store>, args: RunArgs, program: Program) -> Result
     // Zellij and the browser's address can't have every name.
     args.name = args.name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' }).collect();
     let card = tokio::select! {
-        c = choice::agent(&store, &asked, args.new, wait) => c?,
+        c = choice::agent(&store, &asked, args.new, wait, kind) => c?,
         _ = term.recv() => return Ok(143),
         _ = int.recv() => return Ok(130),
     };
@@ -545,6 +568,8 @@ async fn run_leased(
             keep_agent_out(&folder, uid)?;
         }
     }
+    // Beside the agent's files, because the first time takes a while.
+    let unpacked = tokio::spawn(tools::unpack(card.id.clone(), owner));
     let kept = folder.keep_or_clear(from, args.at.is_some())?;
     if kept {
         log("the files on this machine are the newest, so nothing had to be restored");
@@ -569,6 +594,13 @@ async fn run_leased(
         }
     }
 
+    tokio::select! {
+        r = unpacked => r??,
+        _ = term.recv() => {
+            log("stopped before the agent was started; there was nothing new to save");
+            return Ok(143);
+        }
+    }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut logins = Logins::bring(args.login_dir.as_deref(), card, &args.dir, home.as_deref(), owner)?;
     let is_agent = matches!(program, Program::Agent { .. });
@@ -587,6 +619,7 @@ async fn run_leased(
     leftovers::adopt();
     let mut child = cmd.kill_on_drop(true).spawn().context("start the agent")?;
     let pid = child.id().context("agent exited at once")? as i32;
+    let mut tools = if is_agent { Tools::start(&args.dir, owner) } else { None };
 
     let mut tick = interval(Duration::from_secs(args.save_seconds));
     tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -627,7 +660,7 @@ async fn run_leased(
             }
             _ = tick.tick() => {
                 let began = Utc::now();
-                leftovers::clear_ended(&[child.id()]);
+                Tools::apart(&tools, |ours| leftovers::clear_ended(&[child.id(), ours]));
                 logins.keep();
                 // A save must not hold up noticing that the lock is gone.
                 let saved = tokio::select! {
@@ -650,6 +683,9 @@ async fn run_leased(
         }
     };
 
+    if let Some(tools) = tools.take() {
+        tools.end().await;
+    }
     leftovers::end_all(&[]).await;
     logins.keep();
     let give_up = Instant::now() + Duration::from_secs(90);
@@ -741,7 +777,7 @@ async fn build_command(
             shell,
             args: more,
         } => {
-            let agent = Agent::of_space(db, wanted)?;
+            let agent = Agent::of_space(db, wanted, &card.kind)?;
             let shown = cards::plain(&card.name);
             if remote && agent != Agent::Claude {
                 bail!("--remote-control is for Claude agents only");

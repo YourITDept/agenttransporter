@@ -3,8 +3,8 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: install.sh
-# Version: 1.0.0
-# Changed: 2026-12-25 06:45:00 PM PST
+# Version: 1.0.1
+# Changed: 2026-12-28 08:06:00 AM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   Installs AgentTransporter on this Linux computer, for you only: no root and no Docker.
@@ -12,7 +12,7 @@
 #     curl -fsSL https://github.com/YourITDept/agenttransporter/releases/latest/download/install.sh | sh
 #   Or, with this file:
 #     ./install.sh                 the newest release, in ~/.local
-#     ./install.sh --version v011  this release
+#     ./install.sh --version v013  this release
 #     ./install.sh --to FOLDER     into FOLDER/bin and FOLDER/share
 #   Run it again for a newer version. Agents that run keep the old one until their next start.
 #-------------------------------------------------------------------------------------/
@@ -25,7 +25,7 @@ usage() {
   cat <<'EOF'
 Installs AgentTransporter for you only, without root and without Docker.
   install.sh                 the newest release, in ~/.local
-  install.sh --version v011  this release
+  install.sh --version v013  this release
   install.sh --to FOLDER     into FOLDER/bin and FOLDER/share
 EOF
 }

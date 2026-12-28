@@ -2,8 +2,8 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/Environment-example.txt
-# Version: 1.0.0
-# Changed: 2026-12-25 05:45:00 PM PST
+# Version: 2.0.0
+# Changed: 2026-12-28 09:20:46 AM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   The settings of one agent, for docker-compose.yml. You need this file only for another name than my-agent, or
@@ -25,7 +25,7 @@ AGENT_NAME="my-agent"
 # The agent's name or ID in the storage, if it is not AGENT_NAME. It may have spaces.
 #TRANSPORTER_AGENT="Garden helper"
 
-# The image, for Intel, AMD and ARM computers. Instead of latest, a release such as v011 keeps it as it is.
+# The image, for Intel, AMD and ARM computers. Instead of latest, a release such as v013 keeps it as it is.
 DOCKER_IMAGE="youritdepartment/agenttransporter:latest"
 # missing: get it once. always: look for a newer one at each start. never: you built it yourself.
 DOCKER_PULL_POLICY="missing"
@@ -64,8 +64,12 @@ AGENT_STACK="${AGENT_VPS}-${AGENT_ID}-${AGENT_NAME}"
 DOCKER_NETWORK="${AGENT_STACK}-network"
 # The agent's folder. A copy of what is in the storage, so that a restart here has nothing to fetch.
 DOCKER_V_SPACE="${AGENT_STACK}-space"
+# The agent's home and its Homebrew. Each agent needs one of its own, because it can change the tools in it.
+DOCKER_V_HOME="${AGENT_STACK}-home"
+# In place of that volume: a folder on this machine, such as on a disk that you attach. It must exist, and may be empty.
+# It must be a Linux disk or share that keeps owners. AGENT_HOME="/mnt/agents/my-agent"
+AGENT_HOME=""
 # These can be shared by all agents on a machine: leave AGENT_ID and AGENT_NAME out of the name.
-DOCKER_V_HOMEBREW="${AGENT_VPS}-homebrew"
 DOCKER_V_SETTINGS="${AGENT_VPS}-settings"
 DOCKER_V_LOGINS="${AGENT_VPS}-logins"
 DOCKER_V_PROGRAMS="${AGENT_VPS}-programs"

@@ -2,8 +2,8 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/agents.rs
-// Version: 1.5.0
-// Changed: 2026-12-25 06:15:00 PM PST
+// Version: 1.6.0
+// Changed: 2026-12-28 09:20:46 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
 //   What the runner knows about each agent program (Claude Code, Codex): where it keeps its
@@ -75,8 +75,10 @@ impl Agent {
 
     /// The agent this space belongs to. The first start decides, since another agent could
     /// not read the conversation.
-    pub fn of_space(db: &SpaceDb, wanted: Option<Agent>) -> Result<Agent> {
-        let name = db.agent(wanted.unwrap_or(Agent::Claude).name())?;
+    /// `chosen` is what a person chose for a new agent.
+    pub fn of_space(db: &SpaceDb, wanted: Option<Agent>, chosen: &str) -> Result<Agent> {
+        let chosen = Agent::from_str(chosen, false).unwrap_or(Agent::Claude);
+        let name = db.agent(wanted.unwrap_or(chosen).name())?;
         let agent = Agent::from_str(&name, false)
             .map_err(|_| anyhow::anyhow!("this space belongs to {name}, which this version does not know"))?;
         match wanted {

@@ -31,7 +31,7 @@ curl -fsSL https://github.com/YourITDept/agenttransporter/releases/latest/downlo
 
 This puts the program in `~/.local`. If you like to look at a script before it runs, [here it is](install.sh). It checks the download against its checksum.
 
-**Or with Homebrew,** also one in your own home folder:
+**Or with Homebrew,** also one in your own home folder. It asks for a C compiler on the computer, such as the package `build-essential` or `gcc`:
 
 ```bash
 brew tap YourITDept/agenttransporter https://github.com/YourITDept/agenttransporter
@@ -41,18 +41,19 @@ brew install YourITDept/agenttransporter/agenttransporter
 ## Your first agent
 
 ```bash
-agenttransporter my-agent
+agenttransporter
 ```
 
 The first time, it asks for:
 
 1. **The storage:** the address of your S3 service (or `aws`), the region, the bucket and its key. It tries them before it keeps them.
-2. **The agent:** that you want a new one with this name.
+2. **The agent:** it lists the agents in your storage, each with its status. Type the number of one, or a name for a new one. For a new one it asks whether that runs Claude Code or Codex, and,
+   if you like, its project and role.
 3. **What the agent itself asks:** how it should look, your sign-in, and whether it may work in its folder. It is a new folder, so say yes.
 
 It also downloads Claude Code or Codex from its maker, once, and checks it. That can take a minute.
 
-Then work with it as always. **Ctrl+g and then d** leaves it running. The same command brings you back.
+Then work with it as always. **Ctrl+g and then d** leaves it running. `agenttransporter my-agent` brings you back, and `agenttransporter` shows the list again.
 
 ## Move it to another computer
 
@@ -151,14 +152,33 @@ The last line asks the same questions as above, and later connects you again. `d
 
 - **Another name, or more agents:** copy [Environment-example.txt](docker/Environment-example.txt), change the name in it, and add
   `--env-file YOUR-COPY` after each `docker compose`.
-- **More tools for the agent:** the image has Homebrew. `docker exec -it -u service my-agent bash`, and then for example `brew install ripgrep`. They stay when the
-  container is replaced. The agent can use them, but not change them.
+- **More tools for the agent:** see [below](#a-sandbox-with-tools).
 - **Your own image:** change the [Dockerfile](docker/Dockerfile), also its base, and `docker build -t my-agenttransporter docker`. Then put that name in
-  your copy of the environment file. The Dockerfile installs AgentTransporter from this repository with Homebrew.
+  your copy of the environment file. The Dockerfile installs AgentTransporter from a release of this repository.
 - **Commands** such as `status` and `send` are `docker exec my-agent agenttransporter status` here.
 
 The image is [youritdepartment/agenttransporter](https://hub.docker.com/r/youritdepartment/agenttransporter). Claude Code and Codex are not in it. The first start downloads the
 one that you use from its maker, whose own terms apply.
+
+### A sandbox with tools
+
+The container is a closed place for the agent to work in, and there the agent gets the tools it needs itself. The system is read-only, also for root. What changes is
+outside the container, in volumes or on a disk that you attach:
+
+| Place | What is there | Who can change it | How long it stays |
+| --- | --- | --- | --- |
+| `/space` | The agent's files, memory and conversation | The agent | Saved to your bucket. Moves with the agent |
+| `/home` | The agent's home and its own [Homebrew](https://brew.sh) | The agent | On this computer. Only the list of tools moves with the agent |
+| The keys and logins | What AgentTransporter needs itself | Only AgentTransporter | On this computer |
+| `/tmp` | Scratch files | The agent | Until the container stops |
+
+- **Ready at the first start:** Homebrew is in the image as one packed file, with Python, jq, less, unzip and OpenSSH. The first start unpacks it in a few seconds, without the network.
+- **The agent installs what it needs,** with `brew install`. It knows that it can. You can do the same: `docker exec -it -u agent my-agent bash`.
+- **The tools follow the agent.** Their names are in `/space/Brewfile`. Where the agent starts next, the missing ones are installed in the background.
+- **Each agent has its own tools,** so no agent can change what another one runs. That takes about 600 MB for each.
+- **On a disk of your own:** set `AGENT_HOME` to a folder, such as `/mnt/agents/my-agent`, in your copy of the environment file. The folder must exist, and may be empty. It must be a Linux disk or
+  share that keeps owners.
+- **A newer image does not change a Homebrew that is unpacked already.** `brew upgrade` does.
 
 ## Good to know
 
@@ -216,7 +236,7 @@ AgentTransporter stands on the work of many people who share theirs. Thank you t
 | [Iosevka](https://github.com/be5invis/Iosevka) | The font in the browser | SIL Open Font License 1.1 |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | The symbols in the browser | MIT |
 | [Codex](https://github.com/openai/codex) | One of the two agents, downloaded at the first start | Apache 2.0 |
-| [Homebrew](https://github.com/Homebrew/brew), [Ubuntu](https://ubuntu.com) | What the image is made of | Several open source licenses |
+| [Homebrew](https://github.com/Homebrew/brew), [Debian](https://www.debian.org) | What the image is made of | Several open source licenses |
 
 All Rust libraries, with version, license and source, are in [licenses/rust-libraries.csv](licenses/rust-libraries.csv).
 Claude Code, the other agent, is made by Anthropic and is not open source. It is not part of this repository.

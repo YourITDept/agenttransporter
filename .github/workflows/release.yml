@@ -1,4 +1,4 @@
-# When a tag such as v011 is pushed: compiles our program on an Intel/AMD and an ARM computer, tries it, and puts the
+# When a tag such as v013 is pushed: compiles our program on an Intel/AMD and an ARM computer, tries it, and puts the
 # files in a DRAFT release. A person looks at the draft on GitHub and publishes it there. That starts publish.yml.
 name: release
 on:

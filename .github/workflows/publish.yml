@@ -1,5 +1,7 @@
 # When a person publishes a release: brings the Homebrew formula to it, tries brew install, and puts the Docker image on
-# Docker Hub. The image needs the secret DOCKERHUB_TOKEN, an access token of the account in IMAGE that may write.
+# Docker Hub. The image needs the secret DOCKERHUB_TOKEN, an access token that may write to IMAGE. A person's token also needs
+# the secret DOCKERHUB_USERNAME, the Docker name of that person: a secret, so that the public logs do not show it. A token of
+# the organization in IMAGE does not need it.
 name: publish
 on:
   release:
@@ -10,6 +12,7 @@ permissions:
 
 env:
   IMAGE: youritdepartment/agenttransporter
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
   TAG: ${{ github.event.release.tag_name }}
 
 jobs:
@@ -79,7 +82,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login -u "${IMAGE%%/*}" --password-stdin
+          echo "$TOKEN" | docker login -u "${DOCKERHUB_USERNAME:-${IMAGE%%/*}}" --password-stdin
           docker push "$IMAGE:$TAG-$ARCH"
 
   # One name for both kinds of computer. Docker picks the right one.
@@ -91,5 +94,5 @@ jobs:
         env:
           TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login -u "${IMAGE%%/*}" --password-stdin
+          echo "$TOKEN" | docker login -u "${DOCKERHUB_USERNAME:-${IMAGE%%/*}}" --password-stdin
           docker buildx imagetools create -t "$IMAGE:$TAG" -t "$IMAGE:latest" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"

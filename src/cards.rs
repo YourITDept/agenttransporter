@@ -2,8 +2,8 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/cards.rs
-// Version: 1.2.0
-// Changed: 2026-12-25 05:45:00 PM PST
+// Version: 1.3.0
+// Changed: 2026-12-28 09:20:46 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
 //   Who the stored agents are: a UUID that never changes, a name that a person gives, like a vault in a password
@@ -284,7 +284,7 @@ pub async fn find(store: &Store, asked: &str) -> Result<Found> {
     Ok(pick(all(store).await?, asked))
 }
 
-fn pick(all: Vec<Card>, asked: &str) -> Found {
+pub fn pick(all: Vec<Card>, asked: &str) -> Found {
     let asked = asked.trim();
     let small = asked.to_lowercase();
     let is_start = small.len() >= 4 && small.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
@@ -440,12 +440,7 @@ pub async fn list(store: &Store, words: &[String], as_json: bool, ttl: Duration)
         let text = c.details().join(" ").to_lowercase();
         words.iter().all(|w| text.contains(w) || c.id.starts_with(w))
     });
-    // The lock knows better than the card, but it is one more question for each.
-    let locks = stream::iter(cards.iter().map(|c| c.place.clone()))
-        .map(|place| async move { lease::seen(store, &place, ttl).await.ok().flatten() })
-        .buffered(PARALLEL)
-        .collect::<Vec<_>>()
-        .await;
+    let locks = locks(store, &cards, ttl).await;
     if as_json {
         let rows: Vec<Value> = cards
             .iter()
@@ -465,31 +460,44 @@ pub async fn list(store: &Store, words: &[String], as_json: bool, ttl: Duration)
         println!("{}", if words.is_empty() { "There are no agents in this storage yet." } else { "No agent has all these words." });
         return Ok(());
     }
-    let head = ["Name", "Group", "Project", "Role", "Kind", "Last saved", "Size", "Where", "ID"];
-    let rows: Vec<[String; 9]> = cards
+    show(&cards, &locks, false);
+    Ok(())
+}
+
+/// The lock knows better than the card where an agent runs, but it is one more question for each.
+pub async fn locks(store: &Store, cards: &[Card], ttl: Duration) -> Vec<Option<lease::Seen>> {
+    stream::iter(cards.iter().map(|c| c.place.clone()))
+        .map(|place| async move { lease::seen(store, &place, ttl).await.ok().flatten() })
+        .buffered(PARALLEL)
+        .collect()
+        .await
+}
+
+/// The agents as a table. `numbered`: with a number for each, to choose one.
+pub fn show(cards: &[Card], locks: &[Option<lease::Seen>], numbered: bool) {
+    let head = ["No.", "Name", "Group", "Project", "Role", "Kind", "Status", "Where", "Last saved", "Size", "ID"];
+    let rows: Vec<[String; 11]> = cards
         .iter()
-        .zip(&locks)
-        .map(|(c, lock)| {
-            let computer = |l: &lease::Seen| if l.computer.is_empty() { "a computer".to_owned() } else { l.computer.clone() };
-            let place = match lock {
-                Some(l) if l.running => {
-                    let since = l.since.map(|t| format!(" since {}", when(t))).unwrap_or_default();
-                    format!("{} runs it{since}", computer(l))
-                }
-                Some(l) if let Some(t) = l.silent_since => {
-                    format!("{}, ended without a last save {}", computer(l), when(t))
-                }
-                _ => c.last.computer.clone(),
+        .zip(locks)
+        .enumerate()
+        .map(|(n, (c, lock))| {
+            let number = if numbered { (n + 1).to_string() } else { String::new() };
+            let status = match lock {
+                Some(l) if l.running => format!("Running{}", l.since.map(|t| format!(" since {}", when(t))).unwrap_or_default()),
+                Some(l) if let Some(t) = l.silent_since => format!("Ended without a last save {}", when(t)),
+                Some(_) => "Stopped".into(),
+                None => "Never started".into(),
             };
+            let place = lock.as_ref().map(|l| l.computer.as_str()).filter(|c| !c.is_empty()).unwrap_or(&c.last.computer);
             let saved = c.last.saved.map(when).unwrap_or_default();
             let size = c.last.stored.map(size).unwrap_or_default();
-            [&c.name, &c.group, &c.project, &c.role, title(&c.kind), &saved, &size, &place, c.short()].map(plain)
+            [&number, &c.name, &c.group, &c.project, &c.role, title(&c.kind), &status, place, &saved, &size, c.short()].map(plain)
         })
         .collect();
     let width = |i: usize| rows.iter().map(|r| r[i].chars().count()).max().unwrap_or(0);
     let used: Vec<(usize, usize)> =
-        (0..9).filter(|i| width(*i) > 0).map(|i| (i, width(i).max(head[i].len()))).collect();
-    let row = |r: [&str; 9]| {
+        (0..head.len()).filter(|i| width(*i) > 0).map(|i| (i, width(i).max(head[i].len()))).collect();
+    let row = |r: [&str; 11]| {
         let line: String = used.iter().map(|(i, w)| format!("{:w$}   ", r[*i], w = *w)).collect();
         println!("{}", line.trim_end());
     };
@@ -497,7 +505,6 @@ pub async fn list(store: &Store, words: &[String], as_json: bool, ttl: Duration)
     for r in &rows {
         row(std::array::from_fn(|i| r[i].as_str()));
     }
-    Ok(())
 }
 
 /// Moves a stopped agent from the buckets that v009 and older used into the one bucket. What was there stays.

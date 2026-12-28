@@ -2,8 +2,8 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/shell.rs
-// Version: 1.7.0
-// Changed: 2026-12-25 06:15:00 PM PST
+// Version: 1.8.0
+// Changed: 2026-12-28 08:06:00 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
 //   Zellij in the container: the agent runs in it, and `docker exec -it NAME agenttransporter`
@@ -103,6 +103,12 @@ impl Shared {
     /// Where Zellij has its sockets. Linux limits how long that path can be, so native.rs gives a short one.
     fn sockets(&self) -> PathBuf {
         std::env::var_os("TRANSPORTER_SOCKETS").map_or_else(|| self.file("zellij"), PathBuf::from)
+    }
+
+    /// Whether this runs in a pane of the agent's own Zellij. A person's Zellij around it has other sockets.
+    fn is_around_us(&self) -> bool {
+        std::env::var_os("ZELLIJ").is_some()
+            && std::env::var_os("ZELLIJ_SOCKET_DIR").is_some_and(|d| Path::new(&d) == self.sockets())
     }
 
     pub fn read(&self, name: &str) -> Option<String> {
@@ -494,6 +500,13 @@ async fn connect() -> Result<i32> {
         bail!("this needs a terminal: {}", crate::native::connect_with("NAME"));
     }
     let shared = Shared::new()?;
+    // Before the other terminal is let go: that is the one this was typed in.
+    if shared.is_around_us() {
+        bail!(
+            "You are already in {}: this is a shell inside it. The agent is in the first tab. To leave, press Ctrl+g and then d",
+            shared.read("name").unwrap_or_else(|| "the agent".into())
+        );
+    }
     if unsafe { libc::geteuid() } == 0
         && let Some(s3) = crate::setup::if_needed().await?
     {

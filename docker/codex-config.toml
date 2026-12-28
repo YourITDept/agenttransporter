@@ -3,6 +3,14 @@
 # The image is locked, so there is nothing to update from inside it.
 check_for_update_on_startup = false
 
+# Claude Code is told the same, in /etc/claude-code/CLAUDE.md (where-you-are.md).
+developer_instructions = """
+You run in a container of AgentTransporter, as the user agent. There is no root and no sudo, and the system is read-only, so apt \
+does not work. Your files belong in /space/work: everything in /space is saved every few seconds and moves with you to another \
+computer. If you need a tool, install it with Homebrew: brew install NAME. It is noted in /space/Brewfile, and is installed again \
+where you start next. /home/agent stays on this computer and is not saved.
+"""
+
 # Codex's own sandbox cannot start in this container, which allows no new namespaces. The
 # container is the sandbox: read-only root, an ordinary user, no storage keys. So Codex runs
 # commands in it without asking first.

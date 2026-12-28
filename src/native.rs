@@ -2,8 +2,8 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/native.rs
-// Version: 1.0.0
-// Changed: 2026-12-25 06:00:00 PM PST
+// Version: 1.1.0
+// Changed: 2026-12-28 09:20:46 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
 //   Runs agents directly on a Linux computer, for one user, without a container and without root.
@@ -51,9 +51,9 @@ use crate::log;
 const HELP: &str = "Runs an AI agent in a folder that is saved to S3 and restarts anywhere.
 
   agenttransporter NAME              start the agent, or connect to it if it runs
-  agenttransporter                   list the agents, and ask which one
+  agenttransporter                   list the agents and their status, and choose one or make a new one
   agenttransporter stop NAME         stop it, after a last save
-  agenttransporter agents [WORD...]  list the agents, and where each one runs
+  agenttransporter agents [WORD...]  only list them, with these words
   agenttransporter setup [FILE]      give the storage's address and keys again
 
 While you are connected, Ctrl+g and then d leaves the agent running.
@@ -119,8 +119,8 @@ pub fn front() -> Result<Option<i32>> {
         }
         return Ok(None);
     }
-    // The copy of a database runs without any settings.
-    if [OsStr::new(crate::files::COPY_COMMAND)].contains(&args.first().map_or(OsStr::new(""), |a| a)) || first == "--version" {
+    // These run without any settings.
+    if [crate::files::COPY_COMMAND, crate::tools::COMMAND, "--version"].contains(&first) {
         return Ok(None);
     }
     if matches!(first, "-h" | "--help" | "help") {
@@ -168,6 +168,23 @@ pub fn here() -> bool {
 /// Whether an agent that runs here directly is kept to its folder.
 pub fn is_fenced() -> bool {
     std::env::var_os("TRANSPORTER_NO_FENCE").is_none()
+}
+
+/// What an agent with this name is called on this computer.
+pub fn plain_name(name: &str) -> Result<String> {
+    let mut plain: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' }).collect();
+    // It is part of the path of Zellij's socket, which Linux limits to 107 signs.
+    if plain.len() > 24 {
+        plain = format!("{}-{}", &plain[..15], short_name(name));
+    }
+    if !plain.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+        bail!("a name begins with a letter or a digit");
+    }
+    Ok(plain)
+}
+
+fn short_name(name: &str) -> String {
+    crate::store::sha256(name.as_bytes())[..8].to_owned()
 }
 
 /// How a person connects to this agent, for messages.
@@ -238,15 +255,7 @@ impl Here {
 
     fn spot(&self, name: &OsStr) -> Result<Spot> {
         let name = name.to_str().context("the name is not UTF-8")?;
-        let mut plain: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' }).collect();
-        // It is part of the path of Zellij's socket, which Linux limits to 107 signs.
-        let short = crate::store::sha256(name.as_bytes())[..8].to_owned();
-        if plain.len() > 24 {
-            plain = format!("{}-{short}", &plain[..15]);
-        }
-        if !plain.starts_with(|c: char| c.is_ascii_alphanumeric()) {
-            bail!("a name begins with a letter or a digit");
-        }
+        let (plain, short) = (plain_name(name)?, short_name(name));
         Ok(Spot { dir: self.base.join("agents").join(&plain), sockets: self.base.join("z").join(short), name: plain })
     }
 
@@ -333,18 +342,19 @@ impl Here {
                     return Ok(1);
                 }
                 println!();
-                if !self.ask(None, &["agents".as_ref()])? {
+                // The answer comes back in a file, because that program has the terminal.
+                let answer = self.base.join("state").join(format!("picked-{}", std::process::id()));
+                let done = self.ask(None, &["pick".as_ref(), answer.as_os_str()])?;
+                let name = fs::read_to_string(&answer).unwrap_or_default();
+                let _ = fs::remove_file(&answer);
+                if !done {
                     return Ok(1);
                 }
-                print!("\nWhich agent? Its name or ID, or a new name for a new agent: ");
-                std::io::stdout().flush()?;
-                let mut name = String::new();
-                std::io::stdin().read_line(&mut name)?;
-                if name.trim().is_empty() {
-                    println!("No name, so nothing was started.");
+                if name.is_empty() {
+                    println!("Nothing was chosen, so nothing was started.");
                     return Ok(0);
                 }
-                (OsString::from(name.trim()), &[][..])
+                (OsString::from(name), &[][..])
             }
             [name, rest @ ..] => (name.clone(), rest),
         };
@@ -377,7 +387,11 @@ impl Here {
         let _ = fs::remove_dir_all(spot.dir.join("tmp"));
         private(&spot.dir.join("tmp"))?;
         if person && !options.new {
-            let choose = ["choose".as_ref(), name.as_os_str(), "--container".as_ref(), OsStr::new(&spot.name)];
+            let mut choose = vec!["choose".as_ref(), name.as_os_str(), "--container".as_ref(), OsStr::new(&spot.name)];
+            // Then there is nothing to ask about the program.
+            if let Some(at) = options.rest.iter().position(|a| a == "--agent") {
+                choose.extend(options.rest[at..].iter().take(2).map(|a| a.as_os_str()));
+            }
             if !self.ask(Some(&spot), &choose)? {
                 return Ok(1);
             }

@@ -2,14 +2,14 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/docker-compose.yml
-# Version: 1.0.0
-# Changed: 2026-12-25 05:45:00 PM PST
+# Version: 2.0.0
+# Changed: 2026-12-28 09:20:46 AM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   One agent in Docker, on Linux, a Mac, Windows or a server. As it is, the agent is named my-agent:
 #     docker compose up -d
 #     docker exec -it my-agent agenttransporter        connect. The first time, it asks for the storage and its keys
-#     docker exec -it -u service my-agent bash         sign in as service, to install tools with brew
+#     docker exec -it -u agent my-agent bash           a shell as the agent, for example for brew install
 #     docker compose down                              stop, after a last save. The volumes stay
 #   For another name or more agents, copy Environment-example.txt, and add --env-file YOUR-COPY after "docker compose".
 #
@@ -72,20 +72,20 @@ services:
     volumes:
       # The agent's folder: its files, memory, skills and conversation. Saved to the storage every few seconds.
       - agent01-space:/space
-      # Homebrew and its tools. The user service installs them. The agent can use them, not change them.
-      - agent01-homebrew:/home/linuxbrew
+      # The agent's home and its Homebrew, with the tools that it installs. Outside the container, on a volume, or in the folder
+      # AGENT_HOME, such as on a disk that you attach. The first start fills it.
+      - ${AGENT_HOME:-agent01-home}:/home
       # Only root can open these two: the storage's address and keys, and the agents' logins.
       - agent01-settings:/var/lib/agenttransporter-settings
       - agent01-logins:/var/lib/agenttransporter-logins
       # Claude Code and Codex, downloaded at the first start. Only root can write there.
       - agent01-programs:/var/lib/agenttransporter-programs
-      # Scratch space without a name, gone with the container: caches, and our program's database.
-      - /home/octobot
+      # Scratch space without a name, gone with the container: our program's database.
       - /var/lib/agenttransporter
     tmpfs:
       - /tmp:exec,size=${AGENT_TMP_SIZE:-1g},mode=1777
       - /run:size=16m,mode=0755
-    # What the program needs as root: hand files to octobot, read them back, start and stop programs as octobot.
+    # What the program needs as root: hand files to the user agent, read them back, start and stop programs as agent.
     cap_drop:
       - ALL
     cap_add:
@@ -107,8 +107,8 @@ services:
 volumes:
   agent01-space:
     name: ${DOCKER_V_SPACE:-${AGENT_STACK:-agenttransporter}-${AGENT_NAME:-my-agent}-space}
-  agent01-homebrew:
-    name: ${DOCKER_V_HOMEBREW:-${AGENT_STACK:-agenttransporter}-homebrew}
+  agent01-home:
+    name: ${DOCKER_V_HOME:-${AGENT_STACK:-agenttransporter}-${AGENT_NAME:-my-agent}-home}
   agent01-settings:
     name: ${DOCKER_V_SETTINGS:-${AGENT_STACK:-agenttransporter}-settings}
   agent01-logins:

@@ -3,29 +3,30 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/Dockerfile
-# Version: 1.0.0
-# Changed: 2026-12-25 06:45:00 PM PST
+# Version: 2.0.0
+# Changed: 2026-12-28 09:20:46 AM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
-#   The image youritdepartment/agenttransporter: Ubuntu, Homebrew, and AgentTransporter installed with it.
+#   The image youritdepartment/agenttransporter: Debian, Homebrew for more tools, and AgentTransporter.
 #   Build your own, with your changes, in this folder:
 #     docker build -t my-agenttransporter .
 #   Then set DOCKER_IMAGE="my-agenttransporter" and DOCKER_PULL_POLICY="never" in your Environment file.
 #
-#   Another base than Ubuntu works too, if it has glibc 2.34 or newer (so not Alpine) and what Homebrew needs:
+#   Another base than Debian works too, if it has glibc 2.34 or newer (so not Alpine) and what Homebrew needs:
 #   https://docs.brew.sh/Homebrew-on-Linux#requirements. Change FROM and the package names. The rest can stay.
 #
 #   Claude Code and Codex are not in the image. The first start downloads the one that the agent needs from its
 #   maker, and checks it against share/programs.txt. The root is read-only when it runs (docker-compose.yml), and what must
 #   be writable is on volumes.
-#   The container starts as root, and our program starts the agent as octobot, who cannot read the storage's keys.
+#   Homebrew is in the image as one packed file. The first start unpacks it to /home, which is on a volume or on a disk of
+#   yours, so nothing that the agent installs is in the container's own layers.
+#   The container starts as root, and our program starts the agent as the user agent, who cannot read the storage's keys.
 #   So there is no USER line at the end, on purpose.
 #-------------------------------------------------------------------------------------/
-FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+FROM debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 
-# octobot runs the agent. service installs tools with Homebrew. Neither has a password or sudo.
+# The user agent runs the agent, and Homebrew is the agent's own. No password, no sudo.
 ARG BOT_UID=1502
-ARG SERVICE_UID=1501
 ARG DEBIAN_FRONTEND=noninteractive
 
 # No telemetry and no self-update of Claude Code, which would end up in a container that forgets it.
@@ -33,59 +34,67 @@ ENV DISABLE_TELEMETRY=1 \
     DISABLE_ERROR_REPORTING=1 \
     DISABLE_AUTOUPDATER=1 \
     HOMEBREW_NO_ANALYTICS=1 \
+    HOMEBREW_NO_ENV_HINTS=1 \
     HOMEBREW_TEMP=/home/linuxbrew/.tmp
 
-# Only small tools. Add yours here, or install them later with Homebrew.
+# Only what our program and Homebrew need. The agent's tools come from Homebrew, below.
 RUN apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
       ca-certificates tzdata \
-      curl git openssh-client \
-      procps less file jq unzip \
-      python3 && \
+      curl git procps file && \
     rm -rf /var/lib/apt/lists/*
 
-# The two users, and the places for the volumes. service's home is in Homebrew's volume, the only place where it can write.
-RUN groupadd -g ${SERVICE_UID} service && \
-    useradd -u ${SERVICE_UID} -g ${SERVICE_UID} --create-home --home-dir /home/linuxbrew --shell /bin/bash service && \
-    groupadd -g ${BOT_UID} octobot && \
-    useradd -u ${BOT_UID} -g ${BOT_UID} --create-home --home-dir /home/octobot --shell /bin/bash octobot && \
-    install -d -o octobot -g octobot -m 0755 /space && \
+# The user, and the places for the volumes.
+RUN groupadd -g ${BOT_UID} agent && \
+    useradd -u ${BOT_UID} -g ${BOT_UID} --create-home --home-dir /home/agent --shell /bin/bash agent && \
+    install -d -o agent -g agent -m 0755 /space /home/linuxbrew && \
     install -d -m 0700 /var/lib/agenttransporter /var/lib/agenttransporter-logins /var/lib/agenttransporter-settings && \
     install -d -m 0755 /var/lib/agenttransporter-programs && \
-    install -d -o service -g service -m 0755 /home/linuxbrew /home/linuxbrew/.linuxbrew /home/linuxbrew/.tmp && \
-    printf '\nif [ "$(id -u)" = %s ]; then export HOME=/home/linuxbrew PATH=/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH; cd; fi\n' \
-      ${SERVICE_UID} >>/etc/bash.bashrc
+    printf '\nif [ "$(id -u)" = %s ]; then export PATH=/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH; fi\n' \
+      ${BOT_UID} >>/etc/bash.bashrc
 
-# Homebrew. Docker copies it to its volume when that is new. A newer image does not change a volume that is there: brew update does.
-USER service
+# Homebrew, and the agent's first tools from it, packed in one file. Add yours here, or let the agent install them later.
+# homebrew.txt has their names. A newer image does not change a Homebrew that is unpacked already: brew upgrade does.
+FROM base AS homebrew
+USER agent
 RUN set -eu; \
-    export HOME=/home/linuxbrew NONINTERACTIVE=1; \
+    export HOME=/home/agent NONINTERACTIVE=1; \
     curl -fsSL --retry 5 --retry-all-errors -o /tmp/brew-install.sh https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh; \
-    /bin/bash /tmp/brew-install.sh; rm /tmp/brew-install.sh
+    /bin/bash /tmp/brew-install.sh; \
+    export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH; \
+    brew install jq less unzip openssh python3; \
+    brew tab --installed-on-request "$(basename /home/linuxbrew/.linuxbrew/Cellar/python@*)"; \
+    for tool in jq less unzip ssh python3; do test -x /home/linuxbrew/.linuxbrew/bin/$tool; done; \
+    mkdir /tmp/tools; brew list --installed-on-request >/tmp/tools/homebrew.txt; cat /tmp/tools/homebrew.txt; \
+    tar czf /tmp/tools/homebrew.tar.gz -C /home/linuxbrew .linuxbrew
 
-# Our program, from the newest release. VERSION is only there so that Docker does not take an old one from its cache.
+FROM base
+COPY --from=homebrew --chown=root:root --chmod=0644 /tmp/tools/ /usr/local/share/agenttransporter-tools/
+RUN chmod 0755 /usr/local/share/agenttransporter-tools
+
+# Our program, from a release, with the same installer as on a computer. It checks the checksums. Not with Homebrew: that asks for a C
+# compiler, which the image does not have. An ordinary user downloads and tries it, and root owns what is kept.
 ARG VERSION=latest
+ARG RELEASES=https://github.com/YourITDept/agenttransporter/releases
+USER agent
 RUN set -eu; \
-    export HOME=/home/linuxbrew PATH=/home/linuxbrew/.linuxbrew/bin:$PATH; \
-    echo "Asked for: ${VERSION}"; \
-    brew tap YourITDept/agenttransporter https://github.com/YourITDept/agenttransporter; \
-    brew install YourITDept/agenttransporter/agenttransporter; \
-    rm -rf "$HOME/.cache"; chmod -R a+rX /home/linuxbrew
+    from=${RELEASES}/download/${VERSION}; [ "${VERSION}" != latest ] || from=${RELEASES}/latest/download; \
+    curl -fsSL --retry 5 --retry-all-errors -o /tmp/install.sh "$from/install.sh"; \
+    sh /tmp/install.sh --from "$from" --to /tmp/new
 USER root
-
-# What runs as root may not be changed by service. So root gets a copy of its own, and Homebrew keeps only the tools.
 RUN set -eu; \
-    from=$(readlink -f /home/linuxbrew/.linuxbrew/opt/agenttransporter); \
-    install -m 0755 "$from/bin/agenttransporter" /usr/local/bin/agenttransporter; \
-    cp -r "$from/share/agenttransporter" /usr/local/share/agenttransporter; \
-    chown -R root:root /usr/local/share/agenttransporter; chmod -R a+rX /usr/local/share/agenttransporter; \
-    rm /home/linuxbrew/.linuxbrew/bin/agenttransporter; \
+    install -m 0755 /tmp/new/bin/agenttransporter /usr/local/bin/agenttransporter; \
+    cp -r /tmp/new/share/agenttransporter /usr/local/share/agenttransporter; \
+    chown -R root:root /usr/local/share/agenttransporter; chmod -R a+rX,go-w /usr/local/share/agenttransporter; \
+    rm -rf /tmp/new /tmp/install.sh; \
     agenttransporter --version
+# What Claude Code and Codex are told about where they run.
+COPY --chmod=0644 where-you-are.md /etc/claude-code/CLAUDE.md
 COPY --chmod=0644 codex-config.toml /tmp/codex-config.toml
-RUN install -D -m 0644 /tmp/codex-config.toml /etc/codex/config.toml && rm /tmp/codex-config.toml
+RUN install -D -m 0644 /tmp/codex-config.toml /etc/codex/config.toml && rm /tmp/codex-config.toml && chmod 0755 /etc/claude-code
 
-ENV HOME=/home/octobot \
+ENV HOME=/home/agent \
     TRANSPORTER_DIR=/space \
     TRANSPORTER_AGENT_UID=${BOT_UID} \
     TRANSPORTER_STATE_DIR=/var/lib/agenttransporter \
@@ -94,6 +103,7 @@ ENV HOME=/home/octobot \
     TRANSPORTER_SETTINGS_DIR=/var/lib/agenttransporter-settings \
     TRANSPORTER_PROGRAMS=/var/lib/agenttransporter-programs \
     TRANSPORTER_SHARE=/usr/local/share/agenttransporter \
+    TRANSPORTER_TOOLS=/usr/local/share/agenttransporter-tools \
     TRANSPORTER_AGENT_PATH=/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:/usr/local/bin:/usr/bin:/bin
 LABEL org.opencontainers.image.title="agenttransporter" \
       org.opencontainers.image.source="https://github.com/YourITDept/agenttransporter" \
