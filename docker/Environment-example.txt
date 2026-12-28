@@ -2,15 +2,20 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/Environment-example.txt
-# Version: 2.0.0
-# Changed: 2026-12-28 09:20:46 AM PST
+# Version: 2.0.1
+# Changed: 2026-12-28 12:51:22 PM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   The settings of one agent, for docker-compose.yml. You need this file only for another name than my-agent, or
 #   for more than one agent on a computer:
-#     1. Copy it, for example to Environment-garden.txt.
-#     2. Change section 1. The rest can stay as it is.
-#     3. docker compose --env-file Environment-garden.txt up -d
+#     1. Copy it beside docker-compose.yml, for example as Environment-garden.txt.
+#     2. Change section 1, for example AGENT_NAME="garden". The rest can stay as it is.
+#     3. Name both files in every command, so that it is never about another setup or another agent:
+#     docker compose -f docker-compose.yml --env-file Environment-garden.txt config --quiet    check: it prints nothing
+#     docker compose -f docker-compose.yml --env-file Environment-garden.txt up -d             start
+#     docker exec -it garden agenttransporter                                                  connect
+#     docker compose -f docker-compose.yml --env-file Environment-garden.txt pull              get a newer image, then start
+#     docker compose -f docker-compose.yml --env-file Environment-garden.txt down              stop, after a last save
 #   Nothing secret has to be in it. The first time you connect, the agent asks for the storage and its keys, tries
 #   them, and keeps them on its settings volume, where only root can read them.
 #-------------------------------------------------------------------------------------/

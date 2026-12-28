@@ -2,16 +2,16 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/docker-compose.yml
-# Version: 2.0.0
-# Changed: 2026-12-28 09:20:46 AM PST
+# Version: 2.0.1
+# Changed: 2026-12-28 12:51:22 PM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   One agent in Docker, on Linux, a Mac, Windows or a server. As it is, the agent is named my-agent:
-#     docker compose up -d
+#     docker compose -f docker-compose.yml up -d
 #     docker exec -it my-agent agenttransporter        connect. The first time, it asks for the storage and its keys
 #     docker exec -it -u agent my-agent bash           a shell as the agent, for example for brew install
-#     docker compose down                              stop, after a last save. The volumes stay
-#   For another name or more agents, copy Environment-example.txt, and add --env-file YOUR-COPY after "docker compose".
+#     docker compose -f docker-compose.yml down        stop, after a last save. The volumes stay
+#   For another name or more agents, copy Environment-example.txt. Its Notes have the commands, which name both files.
 #
 #   The root is read-only. What can be written is on the volumes below.
 #   All of them can be deleted without losing an agent: its files and history are in the storage.

@@ -144,14 +144,21 @@ For a Mac, Windows, or a server where you prefer containers. You need [Docker](h
 
 ```bash
 curl -fLO https://github.com/YourITDept/agenttransporter/releases/latest/download/docker-compose.yml
-docker compose up -d
+docker compose -f docker-compose.yml up -d
 docker exec -it my-agent agenttransporter
 ```
 
-The last line asks the same questions as above, and later connects you again. `docker compose down` stops the agent after a last save.
+The last line asks the same questions as above, and later connects you again. `docker compose -f docker-compose.yml down` stops the agent after a last save.
 
-- **Another name, or more agents:** copy [Environment-example.txt](docker/Environment-example.txt), change the name in it, and add
-  `--env-file YOUR-COPY` after each `docker compose`.
+- **Another name, or more agents:** copy [Environment-example.txt](docker/Environment-example.txt), for example as `Environment-garden.txt`, and change the name in it.
+  Then name both files in every command, so that it is never about another agent:
+
+  ```bash
+  docker compose -f docker-compose.yml --env-file Environment-garden.txt up -d
+  docker exec -it garden agenttransporter
+  docker compose -f docker-compose.yml --env-file Environment-garden.txt down
+  ```
+
 - **More tools for the agent:** see [below](#a-sandbox-with-tools).
 - **Your own image:** change the [Dockerfile](docker/Dockerfile), also its base, and `docker build -t my-agenttransporter docker`. Then put that name in
   your copy of the environment file. The Dockerfile installs AgentTransporter from a release of this repository.
@@ -201,8 +208,8 @@ outside the container, in volumes or on a disk that you attach:
 
 ## Update and remove
 
-Run the install line again, or `brew upgrade agenttransporter`. An agent that runs keeps the old version until its next start. In Docker: `docker compose pull`, and
-then `docker compose up -d`.
+Run the install line again, or `brew upgrade agenttransporter`. An agent that runs keeps the old version until its next start. In Docker: `docker compose -f docker-compose.yml pull`,
+and then the same with `up -d` in place of `pull`. With an environment file of your own, name it there too.
 
 To remove it, stop your agents, and then delete `~/.local/bin/agenttransporter` and `~/.local/share/agenttransporter`, or run `brew uninstall agenttransporter`. Keys, logins and the local copies are in `~/.agenttransporter`. Your agents stay in the bucket.
 
