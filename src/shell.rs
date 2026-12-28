@@ -523,7 +523,7 @@ async fn connect() -> Result<i32> {
             sleep(Duration::from_millis(100)).await;
         }
         if crate::choice::is_asked() {
-            crate::choice::if_asked(&crate::store::Store::new(&s3)?).await?;
+            crate::choice::if_asked(&crate::store::Store::new(&s3)?, crate::choice::ttl()).await?;
         }
     }
     become_agent()?;

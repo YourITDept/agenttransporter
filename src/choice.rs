@@ -2,7 +2,7 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/choice.rs
-// Version: 1.2.0
+// Version: 1.3.0
 // Changed: 2026-12-28 09:20:46 AM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
@@ -29,7 +29,7 @@ use tokio::time::sleep;
 use crate::{
     agents::Agent,
     cards::{self, Card, Found, plain},
-    log, setup,
+    lease, log, setup,
     store::Store,
 };
 
@@ -146,13 +146,18 @@ pub fn forget_question() {
 }
 
 /// Lets a person choose, when the runner of this container waits for it.
-pub async fn if_asked(store: &Store) -> Result<()> {
+pub async fn if_asked(store: &Store, ttl: Duration) -> Result<()> {
     let me = cards::container();
     let Some(question) = file(&me, "asks").and_then(|f| fs::read_to_string(f).ok()) else { return Ok(()) };
     let (asked, kind) = question.split_once('\n').unwrap_or((&question, ""));
-    ask(store, asked, &me, Agent::from_str(kind, false).ok()).await?;
+    ask(store, asked, &me, Agent::from_str(kind, false).ok(), ttl).await?;
     forget_question();
     Ok(())
+}
+
+/// How long a lock counts, as for a start in this container.
+pub fn ttl() -> Duration {
+    Duration::from_secs(std::env::var("TRANSPORTER_LEASE_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(30))
 }
 
 pub fn is_asked() -> bool {
@@ -160,7 +165,7 @@ pub fn is_asked() -> bool {
 }
 
 /// Makes sure that it is clear which agent `container` runs, and asks if it is not.
-pub async fn ask(store: &Store, asked: &str, container: &str, kind: Option<Agent>) -> Result<()> {
+pub async fn ask(store: &Store, asked: &str, container: &str, kind: Option<Agent>, ttl: Duration) -> Result<()> {
     if let Some(c) = read(container, asked)
         && (c.new.is_some() || cards::by_id(store, &c.id).await?.is_some())
     {
@@ -185,14 +190,17 @@ pub async fn ask(store: &Store, asked: &str, container: &str, kind: Option<Agent
         bail!("this needs a terminal to choose an agent. Nothing was started");
     }
     let last = list.len() + 1;
-    for (n, card) in list.iter().enumerate() {
-        println!("  {:>3}  {}", n + 1, card.line());
-    }
-    println!("  {last:>3}  Make a new agent\n");
+    cards::show(&list, &cards::locks(store, &list, ttl).await, true);
+    println!("{last:<3}   Make a new agent\n");
     loop {
         match line(&format!("Number (1 to {last}): "))?.parse::<usize>() {
             Ok(n) if n == last => break,
             Ok(n) if (1..last).contains(&n) => {
+                // This container has no agent yet, so it runs somewhere else.
+                if let Some(why) = runs_elsewhere(store, &list[n - 1], ttl, false).await? {
+                    println!("{why}");
+                    continue;
+                }
                 let card = cards::adopt(store, list[n - 1].clone()).await?;
                 keep(container, asked, &card.id, None, About::default())?;
                 return Ok(());
@@ -273,6 +281,10 @@ pub async fn pick(store: &Store, ttl: Duration) -> Result<Option<String>> {
         };
         match chosen {
             Found::One(card) => {
+                if let Some(why) = runs_elsewhere(store, &card, ttl, true).await? {
+                    println!("{why}");
+                    continue;
+                }
                 let card = cards::adopt(store, *card).await?;
                 // Under the name that it already has here, so that its files are found again.
                 let same = |n: &str| all.iter().filter(|c| c.name.to_lowercase() == n.to_lowercase()).count() == 1;
@@ -302,6 +314,21 @@ pub async fn pick(store: &Store, ttl: Duration) -> Result<Option<String>> {
             }
         }
     }
+}
+
+/// What to tell a person who chose an agent that another computer runs. Looks again, because it can have been stopped
+/// since the list was shown. `here`: one that this computer runs is fine, because the person gets connected to it.
+async fn runs_elsewhere(store: &Store, card: &Card, ttl: Duration, here: bool) -> Result<Option<String>> {
+    let Some(lock) = lease::seen(store, &card.place, ttl).await? else { return Ok(None) };
+    if !lock.running || here && lock.computer == cards::computer() {
+        return Ok(None);
+    }
+    let place = if lock.computer.is_empty() { "another computer".into() } else { plain(&lock.computer) };
+    let since = lock.since.map(|t| format!(" since {}", cards::when(t))).unwrap_or_default();
+    Ok(Some(format!(
+        "{} is running on {place}{since}. An agent runs in one place at a time. Stop it there, and then choose it here again.",
+        plain(&card.name)
+    )))
 }
 
 /// The name under which this agent was started here before.

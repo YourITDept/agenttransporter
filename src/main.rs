@@ -120,6 +120,8 @@ enum Cmd {
         /// What a new one runs, when that is settled
         #[arg(long = "agent")]
         kind: Option<Agent>,
+        #[arg(long, env = "TRANSPORTER_LEASE_SECONDS", hide = true, default_value_t = 30)]
+        lease_seconds: u64,
     },
     /// List the agents, ask for one of them or a new one, and write its name to a file
     #[command(hide = true)]
@@ -335,9 +337,9 @@ async fn real_main() -> Result<i32> {
             println!("{}", card.line());
         }
         Cmd::Move { agent } => cards::move_out(&store, &agent).await?,
-        Cmd::Choose { agent, container, kind } => {
+        Cmd::Choose { agent, container, kind, lease_seconds } => {
             store.init().await?;
-            choice::ask(&store, &agent, &container, kind).await?;
+            choice::ask(&store, &agent, &container, kind, Duration::from_secs(lease_seconds)).await?;
         }
         Cmd::Pick { to, lease_seconds } => {
             let name = choice::pick(&store, Duration::from_secs(lease_seconds)).await?;

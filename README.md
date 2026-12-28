@@ -72,7 +72,7 @@ agenttransporter my-agent
 Give it the same bucket. The agent comes back with its files, its memory and its conversation. Each computer asks once for the storage and for your
 sign-in, because keys and logins are never saved in the bucket. Claude also asks again whether it may work in its folder.
 
-If you forget to stop it first, the other computer says where it still runs, and does nothing. If the first computer is gone, wait about a minute and try again.
+If you forget to stop it first, the other computer says where it still runs, and does nothing. The list shows that too, under Status and Where. If the first computer is gone, wait about a minute and try again.
 
 ## Use it
 
