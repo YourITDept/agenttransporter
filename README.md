@@ -38,6 +38,32 @@ brew tap YourITDept/agenttransporter https://github.com/YourITDept/agenttranspor
 brew install YourITDept/agenttransporter/agenttransporter
 ```
 
+### Tools for your agents (optional)
+
+In the direct install, an agent works with the programs that your computer has, such as `git`, `python3` or `rg`. **Skip this if they are there already,** from your
+system or from a Homebrew that all users share: `brew --version` shows whether you have one.
+
+If not, you can set up [Homebrew](https://brew.sh) for your account only, without root. The computer needs `git` and `curl`.
+
+1. Put it in your home folder, and on your path:
+
+   ```bash
+   git clone --depth 1 https://github.com/Homebrew/brew ~/.linuxbrew/Homebrew
+   mkdir -p ~/.linuxbrew/bin
+   ln -sfn ../Homebrew/bin/brew ~/.linuxbrew/bin/brew
+   echo 'eval "$(~/.linuxbrew/bin/brew shellenv bash)"' >> ~/.bashrc
+   ```
+
+2. Open a new terminal, and install what your agents need:
+
+   ```bash
+   brew install git jq ripgrep python
+   ```
+
+- **Your agents can use these tools, but not install more.** You do that, and they find new ones at once. In Docker the agent has a Homebrew of its own, and installs its tools itself.
+- **With a long account name** (more than 9 letters), or for a package that is not ready-made, Homebrew compiles, and needs a C compiler from your system.
+- **Homebrew itself recommends `/home/linuxbrew`,** which its own installer sets up with `sudo`. That one works just as well here.
+
 ## Your first agent
 
 ```bash
