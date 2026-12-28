@@ -2,7 +2,7 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/fetch.rs
-// Version: 1.0.0
+// Version: 1.1.0
 // Changed: 2026-12-25 05:30:00 PM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
@@ -18,17 +18,21 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Mutex,
     time::{Duration, SystemTime},
 };
 
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha512};
-use tokio::process::Command;
+use tokio::{process::Command, task::JoinHandle};
 
 use crate::log;
 
 /// A download that is not finished.
 const NEW: &str = "new-";
+
+/// The download that began while a person was still asked for the storage or the agent.
+static EARLY: Mutex<Option<(String, JoinHandle<()>)>> = Mutex::new(None);
 
 /// Where our own files are, such as programs.txt. Not set in an image that has them in /etc.
 pub fn share() -> Option<PathBuf> {
@@ -89,9 +93,29 @@ pub fn paths() -> Vec<PathBuf> {
     all
 }
 
+/// Begins to download `program`, so that it is ready when a person has answered. Only the first call counts.
+pub fn early(program: &str) {
+    let (Some(list), Some(kept)) = (list(), kept()) else { return };
+    let mut early = EARLY.lock().unwrap();
+    if early.is_none() {
+        let name = program.to_owned();
+        let task = tokio::spawn(async move {
+            if let Err(e) = fetch(&list, &kept, &name).await {
+                log(&format!("{name} is not here yet, and is tried again when an agent needs it: {e:#}"));
+            }
+        });
+        *early = Some((program.to_owned(), task));
+    }
+}
+
 /// Makes sure that `program` is here.
 pub async fn need(program: &str) -> Result<()> {
     let (Some(list), Some(kept)) = (list(), kept()) else { return Ok(()) };
+    // Not a second download beside the early one.
+    let early = EARLY.lock().unwrap().take_if(|(name, _)| name == program);
+    if let Some((_, task)) = early {
+        let _ = task.await;
+    }
     fetch(&list, &kept, program).await
 }
 
@@ -111,16 +135,16 @@ async fn fetch(list: &str, kept: &Path, program: &str) -> Result<()> {
     };
     let (version, address) = (&p.version, &p.address);
     fs::create_dir_all(kept).with_context(|| format!("create {}", kept.display()))?;
-    let target = kept.join(p.folder());
-    if target.exists() {
-        return Ok(());
-    }
     // What a start left that was cut off. A younger one can belong to another agent's start.
     for old in fs::read_dir(kept).with_context(|| format!("open {}", kept.display()))?.flatten().filter(is_new) {
         let age = old.metadata().and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok());
         if age.is_some_and(|a| a > Duration::from_secs(3600)) {
             let _ = fs::remove_dir_all(old.path());
         }
+    }
+    let target = kept.join(p.folder());
+    if target.exists() {
+        return Ok(());
     }
     log(&format!("downloading {program} {version} from its maker, once for this computer. Its maker's terms apply"));
     let new = Unfinished(kept.join(format!("{NEW}{}", uuid::Uuid::new_v4())));

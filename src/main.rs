@@ -305,9 +305,9 @@ async fn real_main() -> Result<i32> {
         return Ok(0);
     }
     setup::recall(&mut cli.s3)?;
-    if matches!(cli.command, Cmd::Start { shell: true, .. }) {
+    if let Cmd::Start { shell: true, agent, .. } = &cli.command {
         clear_last_start();
-        setup::wait(&mut cli.s3).await?;
+        setup::wait(&mut cli.s3, agent.unwrap_or(Agent::Claude).name()).await?;
     }
     if matches!(cli.command, Cmd::Init | Cmd::Choose { .. }) && !cli.s3.is_set() {
         // The first start on this machine.

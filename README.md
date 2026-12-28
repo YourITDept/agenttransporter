@@ -51,7 +51,7 @@ The first time, it asks for:
    if you like, its project and role.
 3. **What the agent itself asks:** how it should look, your sign-in, and whether it may work in its folder. It is a new folder, so say yes.
 
-It also downloads Claude Code or Codex from its maker, once, and checks it. That can take a minute.
+It also downloads Claude Code or Codex from its maker, once, and checks it. That can take a minute. In Docker, it begins while you type.
 
 Then work with it as always. **Ctrl+g and then d** leaves it running. `agenttransporter my-agent` brings you back, and `agenttransporter` shows the list again.
 
@@ -157,8 +157,8 @@ The last line asks the same questions as above, and later connects you again. `d
   your copy of the environment file. The Dockerfile installs AgentTransporter from a release of this repository.
 - **Commands** such as `status` and `send` are `docker exec my-agent agenttransporter status` here.
 
-The image is [youritdepartment/agenttransporter](https://hub.docker.com/r/youritdepartment/agenttransporter). Claude Code and Codex are not in it. The first start downloads the
-one that you use from its maker, whose own terms apply.
+The image is [youritdepartment/agenttransporter](https://hub.docker.com/r/youritdepartment/agenttransporter). Claude Code and Codex are not in it, because Claude Code's license
+does not let us hand it out. The first start downloads Claude Code from its maker, and Codex when you choose it. Their makers' own terms apply.
 
 ### A sandbox with tools
 

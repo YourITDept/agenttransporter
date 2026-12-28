@@ -127,6 +127,8 @@ pub async fn agent(store: &Store, asked: &str, new: bool, wait: bool, kind: Opti
                 bail!("{words}\nNothing was started");
             }
             log(&format!("{words}\nOr choose in a terminal: {}", crate::native::connect_with("NAME")));
+            // Most agents run Claude. With Codex, it is there for the next one.
+            crate::fetch::early(kind.unwrap_or(Agent::Claude).name());
             told = true;
         }
         sleep(Duration::from_millis(500)).await;

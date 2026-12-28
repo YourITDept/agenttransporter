@@ -2,7 +2,7 @@
 // Project: AgentTransporter
 //    Repo: agenttransporter
 //    File: src/setup.rs
-// Version: 1.3.0
+// Version: 1.4.0
 // Changed: 2026-12-25 06:15:00 PM PST
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 // Notes:
@@ -146,11 +146,12 @@ pub async fn run(mut s3: S3Config, from: Option<PathBuf>) -> Result<()> {
 }
 
 /// Waits until the storage is set up, for a container that was started without a terminal.
-pub async fn wait(s3: &mut S3Config) -> Result<()> {
+pub async fn wait(s3: &mut S3Config, program: &str) -> Result<()> {
     let mut told = false;
     while !s3.is_set() {
         if !told {
             log(&format!("the storage is not set up yet. Do it in a terminal: {}", crate::native::connect_with("NAME")));
+            crate::fetch::early(program);
             told = true;
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
