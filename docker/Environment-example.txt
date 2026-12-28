@@ -2,8 +2,8 @@
 # Project: AgentTransporter
 #    Repo: agenttransporter
 #    File: docker/Environment-example.txt
-# Version: 2.0.1
-# Changed: 2026-12-28 12:51:22 PM PST
+# Version: 2.0.2
+# Changed: 2026-12-28 12:54:08 PM PST
 #+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++|
 # Notes:
 #   The settings of one agent, for docker-compose.yml. You need this file only for another name than my-agent, or
@@ -37,6 +37,8 @@ DOCKER_PULL_POLICY="missing"
 
 #-------------- 2. The S3 storage ------------------------
 # Leave these as comments to be asked at the first start. Or fill them in, for a machine without a person.
+# Filled in, and the storage has an agent named AGENT_NAME: it starts by itself. If it has none, nothing is made by itself:
+# your first connection lists the agents, and you choose one or make a new one. AGENT_ARGS="--new" makes it without asking.
 # Leave the address out for AWS.
 #S3_ENDPOINT="https://s3.example.com"
 #S3_REGION="us-east-1"
